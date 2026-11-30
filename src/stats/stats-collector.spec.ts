@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { appConfig } from '#app/config/app-config.js';
 import type { ListChatsOptions, SitniksChat, SitniksMessage } from '#app/sitniks/sitniks.types.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
+import { StatsAlerts } from '#app/stats/stats-alerts.js';
 import { StatsCollector } from '#app/stats/stats-collector.js';
 import { kyivDay, StatsStore } from '#app/stats/stats-store.js';
 
@@ -20,6 +21,8 @@ function buildChat(options: { id: string; status: string; lastAt: string }): Sit
     lastMessageCreatedAt: options.lastAt,
   };
 }
+
+const noAlerts = { check: async (): Promise<void> => undefined } as unknown as StatsAlerts;
 
 class FakeSitniksClient {
   messageReads = 0;
@@ -62,14 +65,14 @@ describe('StatsCollector', () => {
 
   it('counts all chats and those whose newest message is the client\'s, in both statuses', async () => {
     const fake = new FakeSitniksClient(chats, ['n1', 'p1']);
-    const point = await new StatsCollector(fake as unknown as SitniksClient, new StatsStore()).collect();
+    const point = await new StatsCollector(fake as unknown as SitniksClient, new StatsStore(), noAlerts).collect();
     expect(point.newChats).toEqual({ total: 2, unanswered: 1 });
     expect(point.productChoice).toEqual({ total: 1, unanswered: 1 });
   });
 
   it('reads the last message again only when the chat has changed', async () => {
     const fake = new FakeSitniksClient(chats, ['n1']);
-    const collector = new StatsCollector(fake as unknown as SitniksClient, new StatsStore());
+    const collector = new StatsCollector(fake as unknown as SitniksClient, new StatsStore(), noAlerts);
     await collector.collect();
     await collector.collect();
     expect(fake.messageReads).toBe(3);
@@ -78,7 +81,7 @@ describe('StatsCollector', () => {
   it('saves every measurement and returns the points of the requested Kyiv day', async () => {
     const fake = new FakeSitniksClient(chats, []);
     const store = new StatsStore();
-    await new StatsCollector(fake as unknown as SitniksClient, store).collect();
+    await new StatsCollector(fake as unknown as SitniksClient, store, noAlerts).collect();
     expect(await store.readDay(kyivDay(new Date()))).toHaveLength(1);
     expect(await store.readDay('2000-01-01')).toEqual([]);
   });

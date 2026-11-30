@@ -13,6 +13,8 @@ type AppConfig = {
   requestGapMs: number;
   telegramBotToken?: string;
   telegramChatId?: string;
+  // The group for alerts; without it alerts go to telegramChatId
+  telegramAlertChatId?: string;
   statsFile: string;
 };
 
@@ -46,6 +48,7 @@ export const appConfig: AppConfig = {
   // Notifications are optional: without both values nothing is sent
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || undefined,
   telegramChatId: process.env.TELEGRAM_CHAT_ID || undefined,
+  telegramAlertChatId: process.env.TELEGRAM_ALERT_CHAT_ID || undefined,
   // Measurements of the chat counts; the folder is a docker volume, so a restart keeps them
   statsFile: process.env.STATS_FILE ?? 'data/stats.jsonl',
 };

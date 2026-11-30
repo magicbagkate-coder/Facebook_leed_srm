@@ -7,6 +7,7 @@ import { InstagramMonitor } from '#app/monitor/instagram-monitor.js';
 import { TelegramNotifier } from '#app/notify/telegram-notifier.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 import { StatsController } from '#app/stats/stats.controller.js';
+import { StatsAlerts } from '#app/stats/stats-alerts.js';
 import { StatsCollector } from '#app/stats/stats-collector.js';
 import { StatsStore } from '#app/stats/stats-store.js';
 import { WebhookController } from '#app/webhook/webhook.controller.js';
@@ -17,6 +18,7 @@ import { WebhookController } from '#app/webhook/webhook.controller.js';
     SitniksClient,
     TelegramNotifier,
     StatsStore,
+    StatsAlerts,
     StatsCollector,
     FacebookMonitor,
     FacebookReplyMonitor,

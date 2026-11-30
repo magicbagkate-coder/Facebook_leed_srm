@@ -12,6 +12,12 @@ export function kyivDay(moment: Date): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: KYIV_TIME_ZONE }).format(moment);
 }
 
+/** The hour (0-23) of a moment in Kyiv. */
+export function kyivHour(moment: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: KYIV_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' });
+  return Number(parts.format(moment));
+}
+
 /** Keeps every measurement as one JSON line in a file (the project has no database). */
 @Injectable()
 export class StatsStore {

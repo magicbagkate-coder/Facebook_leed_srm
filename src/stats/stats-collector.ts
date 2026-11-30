@@ -5,7 +5,8 @@ import { PRODUCT_STATUS, WATCHED_STATUS } from '#app/monitor/monitor.constants.j
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 import type { StatsPoint, StatusCounts } from '#app/stats/stats.types.js';
-import { StatsStore } from '#app/stats/stats-store.js';
+import { StatsAlerts } from '#app/stats/stats-alerts.js';
+import { kyivDay, StatsStore } from '#app/stats/stats-store.js';
 
 const STATS_INTERVAL_MS = 600_000;
 // The first pass reads the last message of every chat, so it waits until the urgent checks have settled
@@ -36,6 +37,7 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly sitniks: SitniksClient,
     private readonly store: StatsStore,
+    private readonly alerts: StatsAlerts,
   ) {}
 
   onModuleInit(): void {
@@ -54,6 +56,7 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
     this.forgetMovedChats();
     const point = { at: new Date().toISOString(), newChats, productChoice };
     await this.store.append(point);
+    await this.alerts.check({ points: await this.store.readDay(kyivDay(new Date(point.at))), nowMs: Date.parse(point.at) });
     return point;
   }
 
