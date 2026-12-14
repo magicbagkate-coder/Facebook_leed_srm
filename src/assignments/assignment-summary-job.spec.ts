@@ -29,7 +29,7 @@ describe('AssignmentSummaryJob', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  it('sends the summary once at 00:30 and not at other times', async () => {
+  it('sends the summary once at the set times and not at other times', async () => {
     const store = new AssignmentStore();
     await store.appendChanges([{ at: '2026-12-14T10:00:00Z', chatId: 'a', client: 'c', from: 'Ольга', to: 'Аліна' }]);
     const job = new AssignmentSummaryJob(store, notifier);

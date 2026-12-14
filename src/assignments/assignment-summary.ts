@@ -1,30 +1,37 @@
 import { type AssignmentChange, NO_MANAGER } from '#app/assignments/assignment-rules.js';
 import { kyivDay, kyivHour } from '#app/stats/stats-store.js';
 
-const SUMMARY_HOUR = 0;
-const SUMMARY_FROM_MINUTE = 30;
-const SUMMARY_TO_MINUTE = 40;
+// Times of the day (Kyiv) when the summary goes out; it is sent in the first 10 minutes after the time
+const SUMMARY_TIMES = ['00:30', '16:00'];
+const SEND_WINDOW_MINUTES = 10;
+const MINUTES_IN_HOUR = 60;
 const MS_IN_HOUR = 3_600_000;
 const KYIV_TIME_ZONE = 'Europe/Kyiv';
 
 type SummaryOptions = {
   day: string;
+  until: string;
   changes: AssignmentChange[];
 };
 
-function kyivMinute(moment: Date): number {
-  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: KYIV_TIME_ZONE, minute: '2-digit' }).format(moment));
+function kyivMinuteOfDay(moment: Date): number {
+  return kyivHour(moment) * MINUTES_IN_HOUR + Number(new Intl.DateTimeFormat('en-GB', { timeZone: KYIV_TIME_ZONE, minute: '2-digit' }).format(moment));
 }
 
-/** The summary goes out in the first minutes after 00:30 Kyiv time. */
-export function isSummaryTime(moment: Date): boolean {
-  const minute = kyivMinute(moment);
-  return kyivHour(moment) === SUMMARY_HOUR && minute >= SUMMARY_FROM_MINUTE && minute < SUMMARY_TO_MINUTE;
+function minutesOf(time: string): number {
+  const [hour, minute] = time.split(':').map(Number);
+  return hour * MINUTES_IN_HOUR + minute;
 }
 
-/** The Kyiv day the summary is about: the one that has just ended. */
+/** The summary time (like "16:00") that is due now, or undefined. */
+export function dueSummaryTime(moment: Date): string | undefined {
+  const now = kyivMinuteOfDay(moment);
+  return SUMMARY_TIMES.find((time) => now >= minutesOf(time) && now < minutesOf(time) + SEND_WINDOW_MINUTES);
+}
+
+/** The Kyiv day the summary is about: the night summary (after midnight) covers the day that has just ended. */
 export function summaryDay(moment: Date): string {
-  return kyivDay(new Date(moment.getTime() - MS_IN_HOUR));
+  return kyivDay(kyivHour(moment) === 0 ? new Date(moment.getTime() - MS_IN_HOUR) : moment);
 }
 
 function countLines(keys: string[]): string[] {
@@ -39,12 +46,12 @@ function section(title: string, lines: string[]): string[] {
 
 /** Plain-text summary of one day: how many chats got another responsible manager, from whom to whom. */
 export function summaryText(options: SummaryOptions): string {
-  const { day, changes } = options;
+  const { day, until, changes } = options;
   const given = changes.filter((change) => change.from === NO_MANAGER);
   const passed = changes.filter((change) => change.from !== NO_MANAGER);
   const chats = new Set(changes.map((change) => change.chatId)).size;
   return [
-    `Смена ответственных в «Вибір товару» за ${day}`,
+    `Смена ответственных в «Вибір товару» за ${day} до ${until}`,
     `Всего смен: ${changes.length}, чатов: ${chats}`,
     `Чат получил ответственного, когда его не было: ${given.length}`,
     `Передали от одного менеджера другому: ${passed.length}`,
