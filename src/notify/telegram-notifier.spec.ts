@@ -40,12 +40,35 @@ describe('TelegramNotifier', () => {
     expect(calls).toEqual([]);
   });
 
+  it('tries again after a network failure and stops once the message is accepted', async () => {
+    let attempts = 0;
+    globalThis.fetch = (async (): Promise<Response> => {
+      attempts += 1;
+      if (attempts < 3) throw new Error('network down');
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch;
+    const notifier = new TelegramNotifier();
+    notifier.retryPausesMs = [0, 0];
+    expect(await notifier.send('text')).toBe(true);
+    expect(attempts).toBe(3);
+  });
+
+  it('does not repeat a refusal of Telegram', async () => {
+    mockFetch(401);
+    const notifier = new TelegramNotifier();
+    notifier.retryPausesMs = [0, 0];
+    expect(await notifier.send('text')).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
   it('returns false and does not throw when Telegram refuses or the network fails', async () => {
     mockFetch(401);
-    expect(await new TelegramNotifier().send('text')).toBe(false);
+    const notifier = new TelegramNotifier();
+    notifier.retryPausesMs = [0, 0];
+    expect(await notifier.send('text')).toBe(false);
     globalThis.fetch = (async (): Promise<Response> => {
       throw new Error('network down');
     }) as unknown as typeof fetch;
-    expect(await new TelegramNotifier().send('text')).toBe(false);
+    expect(await notifier.send('text')).toBe(false);
   });
 });
