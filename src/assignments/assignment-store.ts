@@ -1,0 +1,36 @@
+import { Injectable } from '@nestjs/common';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+import type { AssignmentChange, HoldersByChat } from '#app/assignments/assignment-rules.js';
+import { appConfig } from '#app/config/app-config.js';
+
+const HOLDERS_FILE_NAME = 'assignment-holders.json';
+
+function holdersFile(): string {
+  return join(dirname(appConfig.assignmentsFile), HOLDERS_FILE_NAME);
+}
+
+/** Keeps every change of the responsible manager as one JSON line, and the last known managers in a small file. */
+@Injectable()
+export class AssignmentStore {
+  async appendChanges(changes: AssignmentChange[]): Promise<void> {
+    if (changes.length === 0) return;
+    await mkdir(dirname(appConfig.assignmentsFile), { recursive: true });
+    const lines = changes.map((change) => `${JSON.stringify(change)}\n`).join('');
+    await appendFile(appConfig.assignmentsFile, lines, 'utf8');
+  }
+
+  async readHolders(): Promise<HoldersByChat> {
+    try {
+      return JSON.parse(await readFile(holdersFile(), 'utf8')) as HoldersByChat;
+    } catch {
+      return {};
+    }
+  }
+
+  async saveHolders(holders: HoldersByChat): Promise<void> {
+    await mkdir(dirname(holdersFile()), { recursive: true });
+    await writeFile(holdersFile(), JSON.stringify(holders), 'utf8');
+  }
+}

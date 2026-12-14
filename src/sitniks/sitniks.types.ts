@@ -7,6 +7,8 @@ export type SitniksChat = {
   status: string;
   tags: string[];
   lastMessageCreatedAt?: string;
+  assignedManagerId?: number | null;
+  assignedManagerName?: string | null;
 };
 
 export type SitniksMessage = {
