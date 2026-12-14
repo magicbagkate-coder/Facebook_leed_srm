@@ -21,6 +21,18 @@ export class AssignmentStore {
     await appendFile(appConfig.assignmentsFile, lines, 'utf8');
   }
 
+  async readChanges(): Promise<AssignmentChange[]> {
+    try {
+      const text = await readFile(appConfig.assignmentsFile, 'utf8');
+      return text
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line) as AssignmentChange);
+    } catch {
+      return [];
+    }
+  }
+
   async readHolders(): Promise<HoldersByChat> {
     try {
       return JSON.parse(await readFile(holdersFile(), 'utf8')) as HoldersByChat;

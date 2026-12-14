@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AssignmentStore } from '#app/assignments/assignment-store.js';
+import { AssignmentSummaryJob } from '#app/assignments/assignment-summary-job.js';
 import { AssignmentWatcher } from '#app/assignments/assignment-watcher.js';
 import { HealthController } from '#app/health/health.controller.js';
 import { FacebookMonitor } from '#app/monitor/facebook-monitor.js';
@@ -24,6 +25,7 @@ import { WebhookController } from '#app/webhook/webhook.controller.js';
     StatsCollector,
     AssignmentStore,
     AssignmentWatcher,
+    AssignmentSummaryJob,
     FacebookMonitor,
     FacebookReplyMonitor,
     InstagramMonitor,
