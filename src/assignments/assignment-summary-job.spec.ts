@@ -13,7 +13,11 @@ describe('AssignmentSummaryJob', () => {
   const sent: string[] = [];
   const notifier = {
     send: async (text: string): Promise<boolean> => {
-      sent.push(text);
+      sent.push(`owner: ${text}`);
+      return true;
+    },
+    sendToGroupIfSet: async (text: string): Promise<boolean> => {
+      sent.push(`group: ${text}`);
       return true;
     },
   } as unknown as TelegramNotifier;
@@ -29,15 +33,26 @@ describe('AssignmentSummaryJob', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  it('tries again when Telegram did not take the summary', async () => {
+  it('tries only the failed place again and never sends a place twice', async () => {
     const store = new AssignmentStore();
-    let isUp = false;
-    const flaky = { send: async (): Promise<boolean> => isUp } as unknown as TelegramNotifier;
+    let isGroupUp = false;
+    const calls: string[] = [];
+    const flaky = {
+      send: async (): Promise<boolean> => {
+        calls.push('owner');
+        return true;
+      },
+      sendToGroupIfSet: async (): Promise<boolean> => {
+        calls.push('group');
+        return isGroupUp;
+      },
+    } as unknown as TelegramNotifier;
     const job = new AssignmentSummaryJob(store, flaky);
     expect(await job.sendIfDue(new Date('2026-12-14T14:01:00Z'))).toBe(false);
-    isUp = true;
+    isGroupUp = true;
     expect(await job.sendIfDue(new Date('2026-12-14T14:02:00Z'))).toBe(true);
     expect(await job.sendIfDue(new Date('2026-12-14T14:03:00Z'))).toBe(false);
+    expect(calls).toEqual(['owner', 'group', 'group']);
   });
 
   it('sends the summary once at the set times and not at other times', async () => {
@@ -47,7 +62,9 @@ describe('AssignmentSummaryJob', () => {
     expect(await job.sendIfDue(new Date('2026-12-14T12:00:00Z'))).toBe(false);
     expect(await job.sendIfDue(new Date('2026-12-14T22:31:00Z'))).toBe(true);
     expect(await job.sendIfDue(new Date('2026-12-14T22:32:00Z'))).toBe(false);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain('Всего смен: 1');
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toContain('owner:');
+    expect(sent[1]).toContain('group:');
+    expect(sent[1]).toContain('Всего смен: 1');
   });
 });

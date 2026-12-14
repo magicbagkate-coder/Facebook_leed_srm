@@ -40,6 +40,11 @@ export class TelegramNotifier {
   }
 
   /** Up to 3 attempts: a network failure or a server error of Telegram is tried again, a refusal (wrong token or chat) is not. */
+  /** Writes to the alert group only when it is set; true also means there is no group, so there is nothing to send. */
+  async sendToGroupIfSet(text: string): Promise<boolean> {
+    return appConfig.telegramAlertChatId ? this.post(appConfig.telegramAlertChatId, text) : true;
+  }
+
   private async post(chatId: string | undefined, text: string): Promise<boolean> {
     if (!appConfig.telegramBotToken || !chatId) return false;
     for (const pause of [0, ...this.retryPausesMs]) {
