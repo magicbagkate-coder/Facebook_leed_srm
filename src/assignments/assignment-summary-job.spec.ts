@@ -29,6 +29,17 @@ describe('AssignmentSummaryJob', () => {
     await rm(folder, { recursive: true, force: true });
   });
 
+  it('tries again when Telegram did not take the summary', async () => {
+    const store = new AssignmentStore();
+    let isUp = false;
+    const flaky = { send: async (): Promise<boolean> => isUp } as unknown as TelegramNotifier;
+    const job = new AssignmentSummaryJob(store, flaky);
+    expect(await job.sendIfDue(new Date('2026-12-14T14:01:00Z'))).toBe(false);
+    isUp = true;
+    expect(await job.sendIfDue(new Date('2026-12-14T14:02:00Z'))).toBe(true);
+    expect(await job.sendIfDue(new Date('2026-12-14T14:03:00Z'))).toBe(false);
+  });
+
   it('sends the summary once at the set times and not at other times', async () => {
     const store = new AssignmentStore();
     await store.appendChanges([{ at: '2026-12-14T10:00:00Z', chatId: 'a', client: 'c', from: 'Ольга', to: 'Аліна' }]);
