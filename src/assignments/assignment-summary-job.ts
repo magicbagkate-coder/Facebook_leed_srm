@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 
 import { AssignmentStore } from '#app/assignments/assignment-store.js';
 import { dueSummaryTime, summaryDay, summaryText } from '#app/assignments/assignment-summary.js';
+import { appConfig } from '#app/config/app-config.js';
 import { JobRunner } from '#app/monitor/job-runner.js';
 import { TelegramNotifier } from '#app/notify/telegram-notifier.js';
 import { kyivDay } from '#app/stats/stats-store.js';
@@ -28,6 +29,7 @@ export class AssignmentSummaryJob implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    if (!appConfig.backgroundChecksEnabled) return;
     this.runner.start();
   }
 
