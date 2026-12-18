@@ -30,6 +30,7 @@ class FakeSitniksClient {
   constructor(
     private readonly chats: SitniksChat[],
     private readonly clientLastIds: string[],
+    private readonly failingIds: string[] = [],
   ) {}
 
   async listChats(options: ListChatsOptions): Promise<SitniksChat[]> {
@@ -38,6 +39,7 @@ class FakeSitniksClient {
 
   async newestMessageOfAnyKind(chatId: string): Promise<SitniksMessage | undefined> {
     this.messageReads += 1;
+    if (this.failingIds.includes(chatId)) throw new Error('GET failed with 429');
     const sender = this.clientLastIds.includes(chatId) ? `client-${chatId}` : 'page';
     return { sentBy: sender, createdAt: new Date().toISOString() };
   }
@@ -76,6 +78,25 @@ describe('StatsCollector', () => {
     await collector.collect();
     await collector.collect();
     expect(fake.messageReads).toBe(3);
+  });
+
+  it('saves the measurement when a few chats could not be read, and reads them again next time', async () => {
+    const fake = new FakeSitniksClient(chats, ['n1', 'p1'], ['n2']);
+    const collector = new StatsCollector(fake as unknown as SitniksClient, new StatsStore(), noAlerts);
+    const point = await collector.collect();
+    expect(point.newChats).toEqual({ total: 2, unanswered: 1 });
+    expect(fake.messageReads).toBe(3);
+    await collector.collect();
+    expect(fake.messageReads).toBe(4);
+  });
+
+  it('does not save a measurement when too many chats could not be read', async () => {
+    const many = Array.from({ length: 10 }, (unused, index) => buildChat({ id: `m${index}`, status: 'Новий', lastAt: '2026-11-24T10:00:00Z' }));
+    const failing = many.slice(0, 5).map((chat) => chat.id);
+    const store = new StatsStore();
+    const collector = new StatsCollector(new FakeSitniksClient(many, [], failing) as unknown as SitniksClient, store, noAlerts);
+    await expect(collector.collect()).rejects.toThrow('could not be read');
+    expect(await store.readDay(kyivDay(new Date()))).toEqual([]);
   });
 
   it('saves every measurement and returns the points of the requested Kyiv day', async () => {
