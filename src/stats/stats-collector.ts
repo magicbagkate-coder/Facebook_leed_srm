@@ -5,7 +5,7 @@ import { PRODUCT_STATUS, WATCHED_STATUS } from '#app/monitor/monitor.constants.j
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 import type { SitniksClient } from '#app/sitniks/sitniks-client.js';
 import { SitniksStatsClient } from '#app/sitniks/sitniks-stats-client.js';
-import type { StatsPoint, StatusCounts } from '#app/stats/stats.types.js';
+import type { CachedChat, StatsPoint, StatusCounts } from '#app/stats/stats.types.js';
 import { StatsAlerts } from '#app/stats/stats-alerts.js';
 import { kyivDay, StatsStore } from '#app/stats/stats-store.js';
 
@@ -17,10 +17,8 @@ const STATS_FIRST_RUN_DELAY_MS = 180_000;
 const ALLOWED_FAILED_SHARE = 0.1;
 const MIN_ALLOWED_FAILED_READS = 3;
 
-type CachedChat = {
-  lastMessageAt: string;
-  isUnanswered: boolean;
-};
+// The cache is written to disk after every 20 newly read chats, so a restart in the middle of a long pass loses little
+const SAVE_EVERY_READS = 20;
 
 /**
  * Every 10 minutes counts the chats of "Новий" and "Вибір товару": all of them and those without an answer
@@ -32,6 +30,7 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
   private readonly cache = new Map<string, CachedChat>();
   private readonly seenIds = new Set<string>();
   private failedReads = 0;
+  private unsavedReads = 0;
   private readonly runner = new JobRunner({
     name: 'StatsCollect',
     intervalMs: STATS_INTERVAL_MS,
@@ -46,8 +45,9 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
     private readonly alerts: StatsAlerts,
   ) {}
 
-  onModuleInit(): void {
-    this.logger.log('Stats collector started');
+  async onModuleInit(): Promise<void> {
+    await this.loadCache();
+    this.logger.log(`Stats collector started, ${this.cache.size} chats remembered`);
     this.runner.start();
   }
 
@@ -55,7 +55,29 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
     this.runner.stop();
   }
 
+  /** Takes back what was remembered before the last stop of the service. */
+  async loadCache(): Promise<void> {
+    for (const [chatId, cached] of Object.entries(await this.store.readCache())) this.cache.set(chatId, cached);
+  }
+
   async collect(): Promise<StatsPoint> {
+    try {
+      return await this.measure();
+    } finally {
+      await this.saveCache();
+    }
+  }
+
+  private async saveCache(): Promise<void> {
+    this.unsavedReads = 0;
+    try {
+      await this.store.saveCache(Object.fromEntries(this.cache));
+    } catch (error) {
+      this.logger.warn(`The cache of chats was not saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private async measure(): Promise<StatsPoint> {
     this.seenIds.clear();
     this.failedReads = 0;
     const newChats = await this.countStatus(WATCHED_STATUS);
@@ -108,6 +130,8 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
     const latest = await this.sitniks.newestMessageOfAnyKind(chat.id);
     const isUnanswered = latest !== undefined && latest.sentBy === chat.userId;
     this.cache.set(chat.id, { lastMessageAt, isUnanswered });
+    this.unsavedReads += 1;
+    if (this.unsavedReads >= SAVE_EVERY_READS) await this.saveCache();
     return isUnanswered;
   }
 

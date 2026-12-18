@@ -19,6 +19,8 @@ type AppConfig = {
   telegramAlertChatId?: string;
   statsFile: string;
   assignmentsFile: string;
+  // What the statistics already know about the newest message of each chat, so a restart does not read every chat again
+  statsCacheFile: string;
 };
 
 const DEFAULT_PORT = 5000;
@@ -62,4 +64,5 @@ export const appConfig: AppConfig = {
   statsFile: process.env.STATS_FILE ?? 'data/stats.jsonl',
   // Changes of the responsible manager in "Вибір товару"; the file with the last known managers lies next to it
   assignmentsFile: process.env.ASSIGNMENTS_FILE ?? 'data/assignments.jsonl',
+  statsCacheFile: process.env.STATS_CACHE_FILE ?? 'data/stats-cache.json',
 };

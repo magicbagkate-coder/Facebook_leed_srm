@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -48,6 +48,7 @@ class FakeSitniksClient {
 describe('StatsCollector', () => {
   let folder: string;
   const originalFile = appConfig.statsFile;
+  const originalCacheFile = appConfig.statsCacheFile;
   const chats = [
     buildChat({ id: 'n1', status: 'Новий', lastAt: '2026-11-24T10:00:00Z' }),
     buildChat({ id: 'n2', status: 'Новий', lastAt: '2026-11-24T10:01:00Z' }),
@@ -58,10 +59,12 @@ describe('StatsCollector', () => {
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), 'stats-'));
     appConfig.statsFile = join(folder, 'stats.jsonl');
+    appConfig.statsCacheFile = join(folder, 'stats-cache.json');
   });
 
   afterEach(async () => {
     appConfig.statsFile = originalFile;
+    appConfig.statsCacheFile = originalCacheFile;
     await rm(folder, { recursive: true, force: true });
   });
 
@@ -97,6 +100,28 @@ describe('StatsCollector', () => {
     const collector = new StatsCollector(new FakeSitniksClient(many, [], failing) as unknown as SitniksClient, store, noAlerts);
     await expect(collector.collect()).rejects.toThrow('could not be read');
     expect(await store.readDay(kyivDay(new Date()))).toEqual([]);
+  });
+
+  it('remembers the read chats on disk, so a restarted service does not read them again', async () => {
+    const first = new FakeSitniksClient(chats, ['n1']);
+    await new StatsCollector(first as unknown as SitniksClient, new StatsStore(), noAlerts).collect();
+    expect(first.messageReads).toBe(3);
+
+    const second = new FakeSitniksClient(chats, ['n1']);
+    const restarted = new StatsCollector(second as unknown as SitniksClient, new StatsStore(), noAlerts);
+    await restarted.loadCache();
+    const point = await restarted.collect();
+    expect(second.messageReads).toBe(0);
+    expect(point.newChats).toEqual({ total: 2, unanswered: 1 });
+  });
+
+  it('starts with an empty memory when the cache file is damaged', async () => {
+    await writeFile(appConfig.statsCacheFile, '{not json', 'utf8');
+    const fake = new FakeSitniksClient(chats, []);
+    const collector = new StatsCollector(fake as unknown as SitniksClient, new StatsStore(), noAlerts);
+    await collector.loadCache();
+    await collector.collect();
+    expect(fake.messageReads).toBe(3);
   });
 
   it('saves every measurement and returns the points of the requested Kyiv day', async () => {

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { appendFile, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import { appConfig } from '#app/config/app-config.js';
-import type { StatsPoint } from '#app/stats/stats.types.js';
+import type { ChatCache, StatsPoint } from '#app/stats/stats.types.js';
 
 const KYIV_TIME_ZONE = 'Europe/Kyiv';
 
@@ -30,6 +30,23 @@ export class StatsStore {
   async readDay(day: string): Promise<StatsPoint[]> {
     const points = await this.readAll();
     return points.filter((point) => kyivDay(new Date(point.at)) === day);
+  }
+
+  /** The remembered newest messages of the chats; empty when the file is missing or damaged. */
+  async readCache(): Promise<ChatCache> {
+    try {
+      return JSON.parse(await readFile(appConfig.statsCacheFile, 'utf8')) as ChatCache;
+    } catch {
+      return {};
+    }
+  }
+
+  /** Written to a temporary file first, so a stop in the middle never leaves a half-written cache. */
+  async saveCache(cache: ChatCache): Promise<void> {
+    const temporary = `${appConfig.statsCacheFile}.tmp`;
+    await mkdir(dirname(appConfig.statsCacheFile), { recursive: true });
+    await writeFile(temporary, JSON.stringify(cache), 'utf8');
+    await rename(temporary, appConfig.statsCacheFile);
   }
 
   private async readAll(): Promise<StatsPoint[]> {
