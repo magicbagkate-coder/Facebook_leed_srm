@@ -89,6 +89,22 @@ describe('SitniksClient against a fake CRM', () => {
     await stopFakeCrm(crm);
   });
 
+  it('lets the statistics client wait out several blocks in a row', async () => {
+    let hits = 0;
+    const crm = await startFakeCrm((res) => {
+      hits += 1;
+      res.setHeader('Content-Type', 'application/json');
+      res.statusCode = hits <= 3 ? 429 : 200;
+      res.end(JSON.stringify({ 'data': [] }));
+    });
+    appConfig.sitniksBaseUrl = crm.baseUrl;
+    appConfig.rateLimitPauseMs = 20;
+    appConfig.statsRequestGapMs = 5;
+    expect(await new SitniksStatsClient().latestMessages({ chatId: 'c1', limit: 1 })).toEqual([]);
+    expect(hits).toBe(4);
+    await stopFakeCrm(crm);
+  });
+
   it('serves urgent requests before queued background requests', async () => {
     const order: string[] = [];
     const crm = await startFakeCrm((res, url) => {

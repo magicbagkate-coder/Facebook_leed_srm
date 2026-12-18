@@ -109,12 +109,15 @@ export class SitniksClient {
     return (await response.json()) as T;
   }
 
-  /** After a 429 we wait out the block and repeat the request once, so a pass is not lost halfway. */
+  /** After a 429 we wait out the block and repeat the request (maxAttempts() times in all), so a pass is not lost halfway. */
   private async send(request: SitniksRequest): Promise<Response> {
-    const response = await this.sendOnce(request);
-    if (response.status !== HTTP_TOO_MANY_REQUESTS) return this.ensureOk(response, request);
-    this.blockedUntil = Date.now() + appConfig.rateLimitPauseMs;
-    return this.ensureOk(await this.sendOnce(request), request);
+    let response = await this.sendOnce(request);
+    for (let attempt = 1; attempt < this.maxAttempts() && response.status === HTTP_TOO_MANY_REQUESTS; attempt += 1) {
+      this.blockedUntil = Date.now() + appConfig.rateLimitPauseMs;
+      response = await this.sendOnce(request);
+    }
+    if (response.status === HTTP_TOO_MANY_REQUESTS) this.blockedUntil = Date.now() + appConfig.rateLimitPauseMs;
+    return this.ensureOk(response, request);
   }
 
   private async sendOnce(request: SitniksRequest): Promise<Response> {
@@ -149,6 +152,11 @@ export class SitniksClient {
 
   protected apiKey(): string {
     return appConfig.sitniksApiKey;
+  }
+
+  /** How many times a request is sent when Sitniks keeps answering 429. */
+  protected maxAttempts(): number {
+    return 2;
   }
 
   /** The pause between two requests of this client. */
