@@ -22,7 +22,7 @@ const SAVE_EVERY_READS = 20;
 
 /**
  * Every 10 minutes counts the chats of "Новий" and "Вибір товару": all of them and those without an answer
- * (the newest message, a direct message or a comment, is the client's). The last message of a chat is read again only when the chat changed.
+ * (the newest direct message is the client's; public comments are not counted). The last message of a chat is read again only when the chat changed.
  */
 @Injectable()
 export class StatsCollector implements OnModuleInit, OnModuleDestroy {
@@ -127,7 +127,7 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
 
   private async readUnanswered(options: { chat: SitniksChat; lastMessageAt: string }): Promise<boolean> {
     const { chat, lastMessageAt } = options;
-    const latest = await this.sitniks.newestMessageOfAnyKind(chat.id);
+    const latest = await this.sitniks.newestDirectMessage(chat.id);
     const isUnanswered = latest !== undefined && latest.sentBy === chat.userId;
     this.cache.set(chat.id, { lastMessageAt, isUnanswered });
     this.unsavedReads += 1;

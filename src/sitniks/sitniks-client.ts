@@ -62,18 +62,10 @@ export class SitniksClient {
     return page.data;
   }
 
-  /** The newest message of the chat, a direct message or a public comment (the "without an answer" filter counts both). */
-  async newestMessageOfAnyKind(chatId: string): Promise<SitniksMessage | undefined> {
-    const direct = await this.newestOfKind({ chatId, isComment: false });
-    const comment = await this.newestOfKind({ chatId, isComment: true });
-    if (!direct || !comment) return direct ?? comment;
-    return Date.parse(comment.createdAt) > Date.parse(direct.createdAt) ? comment : direct;
-  }
-
-  private async newestOfKind(options: HasMessagesOptions): Promise<SitniksMessage | undefined> {
-    const query = new URLSearchParams({ limit: '1', isComment: String(options.isComment) });
-    const path = `/chats/${options.chatId}/messages`;
-    const page = await this.getJson<ChatMessagesResponse>({ method: 'GET', path, query });
+  /** The newest direct message of the chat (public comments are not looked at). */
+  async newestDirectMessage(chatId: string): Promise<SitniksMessage | undefined> {
+    const query = new URLSearchParams({ limit: '1', isComment: 'false' });
+    const page = await this.getJson<ChatMessagesResponse>({ method: 'GET', path: `/chats/${chatId}/messages`, query });
     return page.data[0];
   }
 

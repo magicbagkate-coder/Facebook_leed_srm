@@ -37,7 +37,7 @@ class FakeSitniksClient {
     return this.chats.filter((chat) => chat.status === options.status);
   }
 
-  async newestMessageOfAnyKind(chatId: string): Promise<SitniksMessage | undefined> {
+  async newestDirectMessage(chatId: string): Promise<SitniksMessage | undefined> {
     this.messageReads += 1;
     if (this.failingIds.includes(chatId)) throw new Error('GET failed with 429');
     const sender = this.clientLastIds.includes(chatId) ? `client-${chatId}` : 'page';
