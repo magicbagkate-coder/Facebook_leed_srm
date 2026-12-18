@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
+import { appConfig } from '#app/config/app-config.js';
 import { JobRunner } from '#app/monitor/job-runner.js';
 import { PRODUCT_STATUS, WATCHED_STATUS } from '#app/monitor/monitor.constants.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
@@ -46,6 +47,10 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (!appConfig.backgroundChecksEnabled) {
+      this.logger.warn('Stats collector is switched off (BACKGROUND_CHECKS=false)');
+      return;
+    }
     await this.loadCache();
     this.logger.log(`Stats collector started, ${this.cache.size} chats remembered`);
     this.runner.start();

@@ -25,6 +25,8 @@ type AppConfig = {
   assignmentsFile: string;
   // What the statistics already know about the newest message of each chat, so a restart does not read every chat again
   statsCacheFile: string;
+  // False stops the statistics and the manager watcher, so only the urgent chat moving uses Sitniks
+  backgroundChecksEnabled: boolean;
 };
 
 const DEFAULT_PORT = 5000;
@@ -74,4 +76,5 @@ export const appConfig: AppConfig = {
   // Changes of the responsible manager in "Вибір товару"; the file with the last known managers lies next to it
   assignmentsFile: process.env.ASSIGNMENTS_FILE ?? 'data/assignments.jsonl',
   statsCacheFile: process.env.STATS_CACHE_FILE ?? 'data/stats-cache.json',
+  backgroundChecksEnabled: process.env.BACKGROUND_CHECKS !== 'false',
 };

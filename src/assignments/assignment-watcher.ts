@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 
 import { type AssignmentChange, findChanges } from '#app/assignments/assignment-rules.js';
 import { AssignmentStore } from '#app/assignments/assignment-store.js';
+import { appConfig } from '#app/config/app-config.js';
 import { JobRunner } from '#app/monitor/job-runner.js';
 import { PRODUCT_STATUS } from '#app/monitor/monitor.constants.js';
 import type { SitniksClient } from '#app/sitniks/sitniks-client.js';
@@ -32,6 +33,10 @@ export class AssignmentWatcher implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    if (!appConfig.backgroundChecksEnabled) {
+      this.logger.warn('Assignment watcher is switched off (BACKGROUND_CHECKS=false)');
+      return;
+    }
     this.logger.log('Assignment watcher started');
     this.runner.start();
   }
