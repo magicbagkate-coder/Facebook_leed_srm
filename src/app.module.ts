@@ -9,6 +9,7 @@ import { FacebookReplyMonitor } from '#app/monitor/facebook-reply-monitor.js';
 import { InstagramMonitor } from '#app/monitor/instagram-monitor.js';
 import { TelegramNotifier } from '#app/notify/telegram-notifier.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
+import { SitniksStatsClient } from '#app/sitniks/sitniks-stats-client.js';
 import { StatsController } from '#app/stats/stats.controller.js';
 import { StatsAlerts } from '#app/stats/stats-alerts.js';
 import { StatsCollector } from '#app/stats/stats-collector.js';
@@ -19,6 +20,7 @@ import { WebhookController } from '#app/webhook/webhook.controller.js';
   controllers: [HealthController, WebhookController, StatsController],
   providers: [
     SitniksClient,
+    SitniksStatsClient,
     TelegramNotifier,
     StatsStore,
     StatsAlerts,

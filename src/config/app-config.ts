@@ -3,6 +3,8 @@ import 'dotenv/config';
 type AppConfig = {
   port: number;
   sitniksApiKey: string;
+  // A separate key (and a separate queue of requests) for the background statistics; without it the main key is used
+  sitniksStatsApiKey?: string;
   webhookToken: string;
   sitniksBaseUrl: string;
   dryRun: boolean;
@@ -29,14 +31,20 @@ const RATE_LIMIT_PAUSE_MS = 70_000;
 const SITNIKS_BASE_URL = 'https://crm.sitniks.com/open-api';
 
 function readRequired(name: string): string {
-  const value = process.env[name];
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`Missing env variable: ${name}`);
   return value;
+}
+
+/** A key pasted into .env may carry an invisible line break at its end: it would make every request fail. */
+function readOptionalKey(name: string): string | undefined {
+  return process.env[name]?.trim() || undefined;
 }
 
 export const appConfig: AppConfig = {
   port: Number(process.env.PORT ?? DEFAULT_PORT),
   sitniksApiKey: readRequired('SITNIKS_API_KEY'),
+  sitniksStatsApiKey: readOptionalKey('SITNIKS_STATS_API_KEY'),
   webhookToken: readRequired('WEBHOOK_TOKEN'),
   sitniksBaseUrl: SITNIKS_BASE_URL,
   // Safe by default: chats are changed only when DRY_RUN=false

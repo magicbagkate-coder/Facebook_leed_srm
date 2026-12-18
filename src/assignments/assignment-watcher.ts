@@ -1,10 +1,11 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
 import { type AssignmentChange, findChanges } from '#app/assignments/assignment-rules.js';
 import { AssignmentStore } from '#app/assignments/assignment-store.js';
 import { JobRunner } from '#app/monitor/job-runner.js';
 import { PRODUCT_STATUS } from '#app/monitor/monitor.constants.js';
-import { SitniksClient } from '#app/sitniks/sitniks-client.js';
+import type { SitniksClient } from '#app/sitniks/sitniks-client.js';
+import { SitniksStatsClient } from '#app/sitniks/sitniks-stats-client.js';
 
 const WATCH_INTERVAL_MS = 300_000;
 // Starts after the urgent checks and the statistics have settled
@@ -26,7 +27,7 @@ export class AssignmentWatcher implements OnModuleInit, OnModuleDestroy {
   });
 
   constructor(
-    private readonly sitniks: SitniksClient,
+    @Inject(SitniksStatsClient) private readonly sitniks: SitniksClient,
     private readonly store: AssignmentStore,
   ) {}
 

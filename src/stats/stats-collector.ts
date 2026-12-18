@@ -1,9 +1,10 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
 import { JobRunner } from '#app/monitor/job-runner.js';
 import { PRODUCT_STATUS, WATCHED_STATUS } from '#app/monitor/monitor.constants.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
-import { SitniksClient } from '#app/sitniks/sitniks-client.js';
+import type { SitniksClient } from '#app/sitniks/sitniks-client.js';
+import { SitniksStatsClient } from '#app/sitniks/sitniks-stats-client.js';
 import type { StatsPoint, StatusCounts } from '#app/stats/stats.types.js';
 import { StatsAlerts } from '#app/stats/stats-alerts.js';
 import { kyivDay, StatsStore } from '#app/stats/stats-store.js';
@@ -40,7 +41,7 @@ export class StatsCollector implements OnModuleInit, OnModuleDestroy {
   });
 
   constructor(
-    private readonly sitniks: SitniksClient,
+    @Inject(SitniksStatsClient) private readonly sitniks: SitniksClient,
     private readonly store: StatsStore,
     private readonly alerts: StatsAlerts,
   ) {}

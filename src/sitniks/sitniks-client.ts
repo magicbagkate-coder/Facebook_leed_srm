@@ -144,7 +144,7 @@ export class SitniksClient {
       return await fetch(url, {
         method: request.method,
         headers: {
-          Authorization: `Bearer ${appConfig.sitniksApiKey}`,
+          Authorization: `Bearer ${this.apiKey()}`,
           'Content-Type': 'application/json',
         },
         body: request.body,
@@ -153,6 +153,10 @@ export class SitniksClient {
     } catch {
       throw new SitniksError(`${request.method} ${request.path} timed out or failed to connect`, 0);
     }
+  }
+
+  protected apiKey(): string {
+    return appConfig.sitniksApiKey;
   }
 
   private isLiveClientMessage(message: SitniksMessage, userId: string): boolean {
