@@ -18,6 +18,7 @@ import type {
   SitniksRequest,
 } from '#app/sitniks/sitniks.types.js';
 import { SitniksError } from '#app/sitniks/sitniks-error.js';
+import { msUntilUrgentQuiet, noteUrgentRefusal } from '#app/sitniks/urgent-pressure.js';
 
 const PAGE_SIZE = 50;
 const HTTP_TOO_MANY_REQUESTS = 429;
@@ -113,15 +114,21 @@ export class SitniksClient {
   private async send(request: SitniksRequest): Promise<Response> {
     let response = await this.sendOnce(request);
     for (let attempt = 1; attempt < this.maxAttempts() && response.status === HTTP_TOO_MANY_REQUESTS; attempt += 1) {
-      this.blockedUntil = Date.now() + appConfig.rateLimitPauseMs;
+      this.noteRefusal();
       response = await this.sendOnce(request);
     }
-    if (response.status === HTTP_TOO_MANY_REQUESTS) this.blockedUntil = Date.now() + appConfig.rateLimitPauseMs;
+    if (response.status === HTTP_TOO_MANY_REQUESTS) this.noteRefusal();
     return this.ensureOk(response, request);
+  }
+
+  private noteRefusal(): void {
+    this.blockedUntil = Date.now() + appConfig.rateLimitPauseMs;
+    if (!this.isBackground()) noteUrgentRefusal();
   }
 
   private async sendOnce(request: SitniksRequest): Promise<Response> {
     await this.waitUntilUnblocked();
+    await this.yieldToUrgentJobs();
     await this.waitTurn();
     const url = new URL(appConfig.sitniksBaseUrl + request.path);
     if (request.query) url.search = request.query.toString();
@@ -159,6 +166,11 @@ export class SitniksClient {
     return 2;
   }
 
+  /** A background client steps aside while the urgent jobs are being refused with 429. */
+  protected isBackground(): boolean {
+    return false;
+  }
+
   /** The pause between two requests of this client. */
   protected gapMs(): number {
     return appConfig.requestGapMs;
@@ -166,6 +178,15 @@ export class SitniksClient {
 
   private isLiveClientMessage(message: SitniksMessage, userId: string): boolean {
     return message.sentBy === userId && !isButtonOrLike(message);
+  }
+
+  private async yieldToUrgentJobs(): Promise<void> {
+    if (!this.isBackground()) return;
+    let waitMs = msUntilUrgentQuiet(appConfig.backgroundYieldMs);
+    while (waitMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+      waitMs = msUntilUrgentQuiet(appConfig.backgroundYieldMs);
+    }
   }
 
   private async waitUntilUnblocked(): Promise<void> {

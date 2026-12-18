@@ -20,6 +20,10 @@ export class SitniksStatsClient extends SitniksClient {
     return STATS_MAX_ATTEMPTS;
   }
 
+  protected override isBackground(): boolean {
+    return true;
+  }
+
   /** The statistics are not urgent: a slower pace makes the shared request limit of Sitniks trip less often. */
   protected override gapMs(): number {
     return appConfig.statsRequestGapMs;

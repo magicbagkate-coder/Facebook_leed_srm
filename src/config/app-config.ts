@@ -13,6 +13,8 @@ type AppConfig = {
   requestTimeoutMs: number;
   rateLimitPauseMs: number;
   requestGapMs: number;
+  // How long background requests stay quiet after the urgent jobs were refused with 429
+  backgroundYieldMs: number;
   // The gap between requests of the background statistics, slower than for the urgent jobs
   statsRequestGapMs: number;
   telegramBotToken?: string;
@@ -34,6 +36,7 @@ const REQUEST_GAP_MS = 1_500;
 const STATS_REQUEST_GAP_MS = 4_000;
 // Sitniks blocks the key for a minute after HTTP 429; add a margin
 const RATE_LIMIT_PAUSE_MS = 70_000;
+const BACKGROUND_YIELD_MS = 180_000;
 const SITNIKS_BASE_URL = 'https://crm.sitniks.com/open-api';
 
 function readRequired(name: string): string {
@@ -60,6 +63,7 @@ export const appConfig: AppConfig = {
   requestTimeoutMs: REQUEST_TIMEOUT_MS,
   rateLimitPauseMs: RATE_LIMIT_PAUSE_MS,
   requestGapMs: REQUEST_GAP_MS,
+  backgroundYieldMs: BACKGROUND_YIELD_MS,
   statsRequestGapMs: Number(process.env.STATS_REQUEST_GAP_MS ?? STATS_REQUEST_GAP_MS),
   // Notifications are optional: without both values nothing is sent
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || undefined,

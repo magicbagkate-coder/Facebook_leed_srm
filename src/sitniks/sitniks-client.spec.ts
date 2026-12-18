@@ -38,8 +38,14 @@ describe('SitniksClient against a fake CRM', () => {
   const originalPause = appConfig.rateLimitPauseMs;
   const originalGap = appConfig.requestGapMs;
   const originalStatsGap = appConfig.statsRequestGapMs;
+  const originalYield = appConfig.backgroundYieldMs;
+
+  beforeEach(() => {
+    appConfig.backgroundYieldMs = 0;
+  });
 
   afterEach(() => {
+    appConfig.backgroundYieldMs = originalYield;
     appConfig.statsRequestGapMs = originalStatsGap;
     appConfig.sitniksBaseUrl = originalBaseUrl;
     appConfig.requestTimeoutMs = originalTimeout;
@@ -102,6 +108,24 @@ describe('SitniksClient against a fake CRM', () => {
     appConfig.statsRequestGapMs = 5;
     expect(await new SitniksStatsClient().latestMessages({ chatId: 'c1', limit: 1 })).toEqual([]);
     expect(hits).toBe(4);
+    await stopFakeCrm(crm);
+  });
+
+  it('keeps background requests quiet for a while after an urgent request was refused', async () => {
+    let hits = 0;
+    const crm = await startFakeCrm((res) => {
+      hits += 1;
+      res.setHeader('Content-Type', 'application/json');
+      res.statusCode = hits === 1 ? 429 : 200;
+      res.end(JSON.stringify({ 'data': [] }));
+    });
+    appConfig.sitniksBaseUrl = crm.baseUrl;
+    appConfig.rateLimitPauseMs = 10;
+    appConfig.backgroundYieldMs = 300;
+    const startedAt = Date.now();
+    await new SitniksClient().latestMessages({ chatId: 'c1', limit: 1 });
+    await new SitniksStatsClient().latestMessages({ chatId: 'c2', limit: 1 });
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(250);
     await stopFakeCrm(crm);
   });
 
