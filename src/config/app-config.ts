@@ -13,6 +13,8 @@ type AppConfig = {
   requestTimeoutMs: number;
   rateLimitPauseMs: number;
   requestGapMs: number;
+  // The gap between requests of the background statistics, slower than for the urgent jobs
+  statsRequestGapMs: number;
   telegramBotToken?: string;
   telegramChatId?: string;
   // The group for alerts; without it alerts go to telegramChatId
@@ -28,6 +30,8 @@ const POLL_INTERVAL_MS = 30_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 // Chat endpoints allow 10 requests per 10 seconds; keep a safe gap between all requests
 const REQUEST_GAP_MS = 1_500;
+// The statistics and the manager watcher are slow background jobs: one request every 4 seconds is enough for them
+const STATS_REQUEST_GAP_MS = 4_000;
 // Sitniks blocks the key for a minute after HTTP 429; add a margin
 const RATE_LIMIT_PAUSE_MS = 70_000;
 const SITNIKS_BASE_URL = 'https://crm.sitniks.com/open-api';
@@ -56,6 +60,7 @@ export const appConfig: AppConfig = {
   requestTimeoutMs: REQUEST_TIMEOUT_MS,
   rateLimitPauseMs: RATE_LIMIT_PAUSE_MS,
   requestGapMs: REQUEST_GAP_MS,
+  statsRequestGapMs: Number(process.env.STATS_REQUEST_GAP_MS ?? STATS_REQUEST_GAP_MS),
   // Notifications are optional: without both values nothing is sent
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || undefined,
   telegramChatId: process.env.TELEGRAM_CHAT_ID || undefined,

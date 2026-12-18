@@ -151,6 +151,11 @@ export class SitniksClient {
     return appConfig.sitniksApiKey;
   }
 
+  /** The pause between two requests of this client. */
+  protected gapMs(): number {
+    return appConfig.requestGapMs;
+  }
+
   private isLiveClientMessage(message: SitniksMessage, userId: string): boolean {
     return message.sentBy === userId && !isButtonOrLike(message);
   }
@@ -177,7 +182,7 @@ export class SitniksClient {
       await this.sleepUntilFreeSlot();
       const highIndex = this.waiting.findIndex((waiter) => waiter.isHigh);
       const [next] = this.waiting.splice(Math.max(highIndex, 0), 1);
-      this.nextSlotAt = Date.now() + appConfig.requestGapMs;
+      this.nextSlotAt = Date.now() + this.gapMs();
       next.resolve();
     }
     this.isServing = false;

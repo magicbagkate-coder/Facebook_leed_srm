@@ -5,6 +5,7 @@ import { appConfig } from '#app/config/app-config.js';
 import { laneStorage } from '#app/sitniks/request-lane.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 import { SitniksError } from '#app/sitniks/sitniks-error.js';
+import { SitniksStatsClient } from '#app/sitniks/sitniks-stats-client.js';
 
 type FakeCrm = {
   server: Server;
@@ -36,8 +37,10 @@ describe('SitniksClient against a fake CRM', () => {
   const originalTimeout = appConfig.requestTimeoutMs;
   const originalPause = appConfig.rateLimitPauseMs;
   const originalGap = appConfig.requestGapMs;
+  const originalStatsGap = appConfig.statsRequestGapMs;
 
   afterEach(() => {
+    appConfig.statsRequestGapMs = originalStatsGap;
     appConfig.sitniksBaseUrl = originalBaseUrl;
     appConfig.requestTimeoutMs = originalTimeout;
     appConfig.rateLimitPauseMs = originalPause;
@@ -102,6 +105,25 @@ describe('SitniksClient against a fake CRM', () => {
     const urgent = laneStorage.run('high', () => read('urgent'));
     await Promise.all([first, background, urgent]);
     expect(order.map((path) => path.split('/')[2])).toEqual(['first', 'urgent', 'background']);
+    await stopFakeCrm(crm);
+  });
+
+  it('keeps a slower pace for the statistics client than for the urgent one', async () => {
+    const crm = await startFakeCrm((res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ 'data': [] }));
+    });
+    appConfig.sitniksBaseUrl = crm.baseUrl;
+    appConfig.requestGapMs = 10;
+    appConfig.statsRequestGapMs = 250;
+    const timeTwoReads = async (client: SitniksClient): Promise<number> => {
+      const started = Date.now();
+      await client.latestMessages({ chatId: 'a', limit: 1 });
+      await client.latestMessages({ chatId: 'b', limit: 1 });
+      return Date.now() - started;
+    };
+    expect(await timeTwoReads(new SitniksClient())).toBeLessThan(200);
+    expect(await timeTwoReads(new SitniksStatsClient())).toBeGreaterThanOrEqual(240);
     await stopFakeCrm(crm);
   });
 

@@ -12,4 +12,9 @@ export class SitniksStatsClient extends SitniksClient {
   protected override apiKey(): string {
     return appConfig.sitniksStatsApiKey ?? appConfig.sitniksApiKey;
   }
+
+  /** The statistics are not urgent: a slower pace makes the shared request limit of Sitniks trip less often. */
+  protected override gapMs(): number {
+    return appConfig.statsRequestGapMs;
+  }
 }
