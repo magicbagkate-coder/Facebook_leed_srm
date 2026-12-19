@@ -20,6 +20,10 @@ export class SitniksStatsClient extends SitniksClient {
     return STATS_MAX_ATTEMPTS;
   }
 
+  protected override proxyUrl(): string | undefined {
+    return appConfig.sitniksStatsProxyUrl ?? appConfig.sitniksProxyUrl;
+  }
+
   protected override isBackground(): boolean {
     return true;
   }

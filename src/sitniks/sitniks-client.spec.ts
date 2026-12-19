@@ -39,12 +39,14 @@ describe('SitniksClient against a fake CRM', () => {
   const originalGap = appConfig.requestGapMs;
   const originalStatsGap = appConfig.statsRequestGapMs;
   const originalYield = appConfig.backgroundYieldMs;
+  const originalProxy = appConfig.sitniksProxyUrl;
 
   beforeEach(() => {
     appConfig.backgroundYieldMs = 0;
   });
 
   afterEach(() => {
+    appConfig.sitniksProxyUrl = originalProxy;
     appConfig.backgroundYieldMs = originalYield;
     appConfig.statsRequestGapMs = originalStatsGap;
     appConfig.sitniksBaseUrl = originalBaseUrl;
@@ -126,6 +128,17 @@ describe('SitniksClient against a fake CRM', () => {
     await new SitniksClient().latestMessages({ chatId: 'c1', limit: 1 });
     await new SitniksStatsClient().latestMessages({ chatId: 'c2', limit: 1 });
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(250);
+    await stopFakeCrm(crm);
+  });
+
+  it('sends the request straight from the server when the proxy does not answer', async () => {
+    const crm = await startFakeCrm((res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ 'data': [] }));
+    });
+    appConfig.sitniksBaseUrl = crm.baseUrl;
+    appConfig.sitniksProxyUrl = 'http://user:password@127.0.0.1:1';
+    expect(await new SitniksClient().latestMessages({ chatId: 'c1', limit: 1 })).toEqual([]);
     await stopFakeCrm(crm);
   });
 

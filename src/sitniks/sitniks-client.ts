@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { fetch as proxyFetch, ProxyAgent } from 'undici';
 
 import { appConfig } from '#app/config/app-config.js';
 import { isButtonOrLike } from '#app/monitor/bot-texts.js';
@@ -29,6 +30,7 @@ export class SitniksClient {
   private isServing = false;
   private readonly waiting: { resolve: () => void; isHigh: boolean }[] = [];
   private blockedUntil = 0;
+  private proxyAgentCache?: ProxyAgent;
 
   async listChats(options: ListChatsOptions): Promise<SitniksChat[]> {
     const chats: SitniksChat[] = [];
@@ -140,25 +142,61 @@ export class SitniksClient {
     throw new SitniksError(`${request.method} ${request.path} failed with ${response.status}`, response.status);
   }
 
-  /** A hanging CRM must not freeze our checks: give up after requestTimeoutMs. */
+  /**
+   * A hanging CRM must not freeze our checks: give up after requestTimeoutMs.
+   * If the proxy does not answer, the request goes straight from the server instead of being lost.
+   */
   private async fetchWithTimeout(url: URL, request: SitniksRequest): Promise<Response> {
+    const agent = this.proxyAgent();
     try {
-      return await fetch(url, {
-        method: request.method,
-        headers: {
-          Authorization: `Bearer ${this.apiKey()}`,
-          'Content-Type': 'application/json',
-        },
-        body: request.body,
-        signal: AbortSignal.timeout(appConfig.requestTimeoutMs),
-      });
+      return await this.fetchOnce({ url, request, agent });
     } catch {
-      throw new SitniksError(`${request.method} ${request.path} timed out or failed to connect`, 0);
+      if (agent) return this.fetchDirect(url, request);
+      throw this.connectionError(request);
     }
+  }
+
+  private async fetchDirect(url: URL, request: SitniksRequest): Promise<Response> {
+    try {
+      return await this.fetchOnce({ url, request });
+    } catch {
+      throw this.connectionError(request);
+    }
+  }
+
+  private async fetchOnce(options: { url: URL; request: SitniksRequest; agent?: ProxyAgent }): Promise<Response> {
+    const { url, request, agent } = options;
+    const init = {
+      method: request.method,
+      headers: {
+        Authorization: `Bearer ${this.apiKey()}`,
+        'Content-Type': 'application/json',
+      },
+      body: request.body,
+      signal: AbortSignal.timeout(appConfig.requestTimeoutMs),
+    };
+    if (!agent) return fetch(url, init);
+    return (await proxyFetch(url, { ...init, dispatcher: agent })) as unknown as Response;
+  }
+
+  private connectionError(request: SitniksRequest): SitniksError {
+    return new SitniksError(`${request.method} ${request.path} timed out or failed to connect`, 0);
+  }
+
+  private proxyAgent(): ProxyAgent | undefined {
+    const proxyUrl = this.proxyUrl();
+    if (!proxyUrl) return undefined;
+    this.proxyAgentCache ??= new ProxyAgent(proxyUrl);
+    return this.proxyAgentCache;
   }
 
   protected apiKey(): string {
     return appConfig.sitniksApiKey;
+  }
+
+  /** The proxy of this client; without one, requests go straight from the server. */
+  protected proxyUrl(): string | undefined {
+    return appConfig.sitniksProxyUrl;
   }
 
   /** How many times a request is sent when Sitniks keeps answering 429. */

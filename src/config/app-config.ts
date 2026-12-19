@@ -5,6 +5,9 @@ type AppConfig = {
   sitniksApiKey: string;
   // A separate key (and a separate queue of requests) for the background statistics; without it the main key is used
   sitniksStatsApiKey?: string;
+  // Requests to Sitniks go through this proxy (http://user:password@host:port), which gives them their own request limit
+  sitniksProxyUrl?: string;
+  sitniksStatsProxyUrl?: string;
   webhookToken: string;
   sitniksBaseUrl: string;
   dryRun: boolean;
@@ -56,6 +59,8 @@ export const appConfig: AppConfig = {
   port: Number(process.env.PORT ?? DEFAULT_PORT),
   sitniksApiKey: readRequired('SITNIKS_API_KEY'),
   sitniksStatsApiKey: readOptionalKey('SITNIKS_STATS_API_KEY'),
+  sitniksProxyUrl: readOptionalKey('SITNIKS_PROXY_URL'),
+  sitniksStatsProxyUrl: readOptionalKey('SITNIKS_STATS_PROXY_URL'),
   webhookToken: readRequired('WEBHOOK_TOKEN'),
   sitniksBaseUrl: SITNIKS_BASE_URL,
   // Safe by default: chats are changed only when DRY_RUN=false
