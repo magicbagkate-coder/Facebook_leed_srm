@@ -1,6 +1,7 @@
 import type { Logger } from '@nestjs/common';
 
 import { ATTENTION_TAG, PRODUCT_STATUS } from '#app/monitor/monitor.constants.js';
+import { noteOwnMove } from '#app/monitor/own-moves.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 import type { SitniksClient } from '#app/sitniks/sitniks-client.js';
 
@@ -36,5 +37,6 @@ export async function moveChatTo(options: MoveOptions): Promise<void> {
     await sitniks.setChatTags({ chatId: chat.id, tags: [...chat.tags, ...missing] });
   }
   await sitniks.changeChatStatus({ chatId: chat.id, status });
+  noteOwnMove(chat.id, status);
   logger.log(`Moved ${label} to "${status}"`);
 }

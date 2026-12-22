@@ -107,7 +107,7 @@ export class SitniksClient {
     });
   }
 
-  private async getJson<T>(request: SitniksRequest): Promise<T> {
+  protected async getJson<T>(request: SitniksRequest): Promise<T> {
     const response = await this.send(request);
     return (await response.json()) as T;
   }

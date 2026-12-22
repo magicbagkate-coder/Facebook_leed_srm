@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { appConfig } from '#app/config/app-config.js';
+import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 
 const STATS_MAX_ATTEMPTS = 6;
@@ -11,6 +12,10 @@ const STATS_MAX_ATTEMPTS = 6;
  */
 @Injectable()
 export class SitniksStatsClient extends SitniksClient {
+  async getChat(chatId: string): Promise<SitniksChat> {
+    return this.getJson<SitniksChat>({ method: 'GET', path: `/chats/${chatId}` });
+  }
+
   protected override apiKey(): string {
     return appConfig.sitniksStatsApiKey ?? appConfig.sitniksApiKey;
   }
