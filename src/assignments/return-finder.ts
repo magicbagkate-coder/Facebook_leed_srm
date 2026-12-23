@@ -19,6 +19,9 @@ export type ChatReturn = {
   // The responsible manager before the move and after it
   manager: string;
   managerAfter: string;
+  // Filled in when the chat is seen in "Вибір товару" again
+  restoredAt?: string;
+  restoredBy?: 'bot' | 'manager';
 };
 
 type FindReturnsOptions = {

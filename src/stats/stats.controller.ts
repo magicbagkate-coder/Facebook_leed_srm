@@ -1,6 +1,7 @@
 import { Controller, Get, Header, NotFoundException, Param, Query } from '@nestjs/common';
 
 import { AssignmentStore } from '#app/assignments/assignment-store.js';
+import { returnedAt } from '#app/assignments/return-outcome.js';
 import { appConfig } from '#app/config/app-config.js';
 import type { ReturnRow, StatsPoint } from '#app/stats/stats.types.js';
 import { STATS_PAGE_HTML } from '#app/stats/stats-page.js';
@@ -33,14 +34,15 @@ export class StatsController {
     return this.store.readDay(wantedDay(day));
   }
 
-  /** The chats returned by hand to a bot status on that day; the time is the last change of the chat card. */
+  /** The chats returned by hand to a bot status on that day, except those a manager has already put back. */
   @Get(':token/returns')
   async returns(@Param('token') token: string, @Query('day') day?: string): Promise<ReturnRow[]> {
     this.checkToken(token);
     const wanted = wantedDay(day);
     const all = await this.assignments.readReturns();
     return all
-      .map((item) => ({ at: item.cardChangedAt ?? item.at, status: item.status, chatId: item.chatId }))
+      .filter((item) => item.restoredBy !== 'manager')
+      .map((item) => ({ at: returnedAt(item), status: item.status, chatId: item.chatId }))
       .filter((row) => kyivDay(new Date(row.at)) === wanted);
   }
 

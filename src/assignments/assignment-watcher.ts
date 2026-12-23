@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nest
 import { type AssignmentChange, findChanges, type HoldersByChat } from '#app/assignments/assignment-rules.js';
 import { AssignmentStore } from '#app/assignments/assignment-store.js';
 import { findReturns } from '#app/assignments/return-finder.js';
+import { markRestored } from '#app/assignments/return-outcome.js';
 import { appConfig } from '#app/config/app-config.js';
 import { JobRunner } from '#app/monitor/job-runner.js';
 import { PRODUCT_STATUS } from '#app/monitor/monitor.constants.js';
@@ -58,10 +59,18 @@ export class AssignmentWatcher implements OnModuleInit, OnModuleDestroy {
     });
     await this.store.appendChanges(changes);
     const unchecked = await this.recordReturns(previous, holders);
+    await this.recordRestored(holders);
     await this.store.saveHolders({ ...holders, ...unchecked });
     this.lastListAt = listStartedAt;
     if (changes.length > 0) this.logger.log(`Responsible manager changed in ${changes.length} chat(s)`);
     return changes;
+  }
+
+  private async recordRestored(current: HoldersByChat): Promise<void> {
+    const known = await this.store.readReturns();
+    const marked = markRestored(known, current);
+    if (marked.every((item, index) => item === known[index])) return;
+    await this.store.saveReturns(marked);
   }
 
   /** Returns the chats that could not be checked, so the next pass checks them. */

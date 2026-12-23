@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { AssignmentChange, HoldersByChat } from '#app/assignments/assignment-rules.js';
@@ -32,6 +32,13 @@ export class AssignmentStore {
     if (returns.length === 0) return;
     await mkdir(dirname(returnsFile()), { recursive: true });
     await appendFile(returnsFile(), returns.map((item) => `${JSON.stringify(item)}\n`).join(''), 'utf8');
+  }
+
+  /** Writes a new file first, so a crash halfway never damages the record. */
+  async saveReturns(returns: ChatReturn[]): Promise<void> {
+    const draft = `${returnsFile()}.new`;
+    await writeFile(draft, returns.map((item) => `${JSON.stringify(item)}\n`).join(''), 'utf8');
+    await rename(draft, returnsFile());
   }
 
   async readReturns(): Promise<ChatReturn[]> {
