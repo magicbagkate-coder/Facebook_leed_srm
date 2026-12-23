@@ -9,6 +9,10 @@ import { appConfig } from '#app/config/app-config.js';
 const HOLDERS_FILE_NAME = 'assignment-holders.json';
 const RETURNS_FILE_NAME = 'returns.jsonl';
 
+function returnsFile(): string {
+  return join(dirname(appConfig.assignmentsFile), RETURNS_FILE_NAME);
+}
+
 function holdersFile(): string {
   return join(dirname(appConfig.assignmentsFile), HOLDERS_FILE_NAME);
 }
@@ -26,18 +30,25 @@ export class AssignmentStore {
   /** Chats moved by hand from "Вибір товару" back to a bot status, one JSON line each. */
   async appendReturns(returns: ChatReturn[]): Promise<void> {
     if (returns.length === 0) return;
-    const file = join(dirname(appConfig.assignmentsFile), RETURNS_FILE_NAME);
-    await mkdir(dirname(file), { recursive: true });
-    await appendFile(file, returns.map((item) => `${JSON.stringify(item)}\n`).join(''), 'utf8');
+    await mkdir(dirname(returnsFile()), { recursive: true });
+    await appendFile(returnsFile(), returns.map((item) => `${JSON.stringify(item)}\n`).join(''), 'utf8');
+  }
+
+  async readReturns(): Promise<ChatReturn[]> {
+    return this.readLines<ChatReturn>(returnsFile());
   }
 
   async readChanges(): Promise<AssignmentChange[]> {
+    return this.readLines<AssignmentChange>(appConfig.assignmentsFile);
+  }
+
+  private async readLines<T>(file: string): Promise<T[]> {
     try {
-      const text = await readFile(appConfig.assignmentsFile, 'utf8');
+      const text = await readFile(file, 'utf8');
       return text
         .split('\n')
         .filter((line) => line.trim() !== '')
-        .map((line) => JSON.parse(line) as AssignmentChange);
+        .map((line) => JSON.parse(line) as T);
     } catch {
       return [];
     }

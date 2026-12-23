@@ -19,7 +19,8 @@ export const STATS_PAGE_HTML = `<!doctype html>
   table { border-collapse: collapse; width: 100%; font-size: 14px; }
   th, td { text-align: right; padding: 4px 10px; border-bottom: 1px solid #e9ecef; }
   th:first-child, td:first-child { text-align: left; }
-  #table { max-height: 360px; overflow: auto; }
+  #returns td:last-child { font-family: monospace; user-select: all; }
+  #returns, #table { max-height: 360px; overflow: auto; }
 </style>
 </head>
 <body>
@@ -32,6 +33,7 @@ export const STATS_PAGE_HTML = `<!doctype html>
 <div class="box"><h2>Новий</h2><canvas id="newChats"></canvas></div>
 <div class="box"><h2>Вибір товару</h2><canvas id="productChoice"></canvas></div>
 <p id="legend">Підпис біля останньої точки: «усього лідів / без відповіді». Наведіть мишку на будь-яку точку, щоб побачити час і цифри заміру.</p>
+<div class="box"><h2>Повернуті вручну з «Вибір товару»</h2><div id="returns"></div></div>
 <div class="box"><h2>Усі заміри за день</h2><div id="table"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
@@ -106,9 +108,20 @@ async function load() {
   draw('productChoice', points, 'productChoice');
   table(points);
 }
-dayInput.addEventListener('change', load);
-load();
-setInterval(load, 60000);
+async function loadReturns() {
+  const response = await fetch('/stats/' + token + '/returns?day=' + dayInput.value);
+  const rows = await response.json();
+  const head = '<tr><th>Час</th><th>Куди перевели</th><th>ID чату</th></tr>';
+  const lines = rows.reverse().map((row) => '<tr><td>' + time(row.at) + '</td><td>' + row.status + '</td><td>' + row.chatId + '</td></tr>');
+  document.getElementById('returns').innerHTML = lines.length ? '<table>' + head + lines.join('') + '</table>' : 'За цей день повернень немає';
+}
+function refresh() {
+  load();
+  loadReturns();
+}
+dayInput.addEventListener('change', refresh);
+refresh();
+setInterval(refresh, 60000);
 </script>
 </body>
 </html>

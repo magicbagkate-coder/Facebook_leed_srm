@@ -12,6 +12,13 @@ export type CachedChat = {
 export type ChatCache = { [chatId: string]: CachedChat };
 
 /** One measurement: both watched statuses at one moment. */
+/** A chat moved by hand from "Вибір товару" back to a bot status, as the page shows it. */
+export type ReturnRow = {
+  at: string;
+  status: string;
+  chatId: string;
+};
+
 export type StatsPoint = {
   at: string;
   newChats: StatusCounts;

@@ -1,16 +1,24 @@
 import { Controller, Get, Header, NotFoundException, Param, Query } from '@nestjs/common';
 
+import { AssignmentStore } from '#app/assignments/assignment-store.js';
 import { appConfig } from '#app/config/app-config.js';
-import type { StatsPoint } from '#app/stats/stats.types.js';
+import type { ReturnRow, StatsPoint } from '#app/stats/stats.types.js';
 import { STATS_PAGE_HTML } from '#app/stats/stats-page.js';
 import { kyivDay, StatsStore } from '#app/stats/stats-store.js';
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+function wantedDay(day?: string): string {
+  return day && DAY_PATTERN.test(day) ? day : kyivDay(new Date());
+}
+
 /** A private page with the chart of the day. The token in the address is the same secret as for the webhook. */
 @Controller('stats')
 export class StatsController {
-  constructor(private readonly store: StatsStore) {}
+  constructor(
+    private readonly store: StatsStore,
+    private readonly assignments: AssignmentStore,
+  ) {}
 
   @Get(':token')
   @Header('Content-Type', 'text/html; charset=utf-8')
@@ -22,8 +30,18 @@ export class StatsController {
   @Get(':token/points')
   async points(@Param('token') token: string, @Query('day') day?: string): Promise<StatsPoint[]> {
     this.checkToken(token);
-    const wanted = day && DAY_PATTERN.test(day) ? day : kyivDay(new Date());
-    return this.store.readDay(wanted);
+    return this.store.readDay(wantedDay(day));
+  }
+
+  /** The chats returned by hand to a bot status on that day; the time is the last change of the chat card. */
+  @Get(':token/returns')
+  async returns(@Param('token') token: string, @Query('day') day?: string): Promise<ReturnRow[]> {
+    this.checkToken(token);
+    const wanted = wantedDay(day);
+    const all = await this.assignments.readReturns();
+    return all
+      .map((item) => ({ at: item.cardChangedAt ?? item.at, status: item.status, chatId: item.chatId }))
+      .filter((row) => kyivDay(new Date(row.at)) === wanted);
   }
 
   private checkToken(token: string): void {
