@@ -1,6 +1,5 @@
 import type { Logger } from '@nestjs/common';
 
-import { BOT_FIRST_LOOKBACK_MS, BOT_OVERLAP_MS } from '#app/monitor/monitor.constants.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 
 type ReviewEachOptions = {
@@ -31,13 +30,4 @@ export async function reviewEach(options: ReviewEachOptions): Promise<PassResult
     }
   }
   return { movedIds, failedCount };
-}
-
-/**
- * Start of the activity window for a scan: the last fully successful scan minus an overlap,
- * but never further back than the first-scan lookback, so a failing chat cannot grow the window forever.
- */
-export function scanStartIso(lastScanAt: number): string {
-  const start = Math.max(lastScanAt - BOT_OVERLAP_MS, Date.now() - BOT_FIRST_LOOKBACK_MS);
-  return new Date(start).toISOString();
 }

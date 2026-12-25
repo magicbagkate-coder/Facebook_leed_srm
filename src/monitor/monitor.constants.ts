@@ -19,6 +19,10 @@ export const START_FLOW_INTERVAL_MS = 30_000;
 export const BOT_FLOW_INTERVAL_MS = 300_000;
 export const BOT_OVERLAP_MS = 600_000;
 export const BOT_FIRST_LOOKBACK_MS = 21_600_000;
+// Once an hour a scan covers the whole lookback, reading at most this many older chats per pass
+export const WIDE_SCAN_INTERVAL_MS = 3_600_000;
+export const WIDE_SCAN_BATCH = 20;
+export const SETTLE_AFTER_MS = 60_000;
 export const NEWEST_MESSAGES = 50;
 
 // Rules look only at the dialog of the last 24 hours; older messages must not affect them

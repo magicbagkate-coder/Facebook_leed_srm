@@ -15,7 +15,8 @@ import {
   START_FLOW_INTERVAL_MS,
   WATCHED_STATUS,
 } from '#app/monitor/monitor.constants.js';
-import { reviewEach, scanStartIso } from '#app/monitor/pass.js';
+import { reviewEach } from '#app/monitor/pass.js';
+import { ReplyScan } from '#app/monitor/reply-scan.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 
@@ -28,7 +29,7 @@ import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 @Injectable()
 export class InstagramMonitor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(InstagramMonitor.name);
-  private lastBotScanAt = 0;
+  private readonly botScan: ReplyScan;
   private readonly runners: JobRunner[] = [
     new JobRunner({
       name: 'InstagramStartFlow',
@@ -44,7 +45,15 @@ export class InstagramMonitor implements OnModuleInit, OnModuleDestroy {
     }),
   ];
 
-  constructor(private readonly sitniks: SitniksClient) {}
+  constructor(private readonly sitniks: SitniksClient) {
+    this.botScan = new ReplyScan({
+      sitniks,
+      logger: this.logger,
+      status: NEW_BOT_STATUS,
+      source: INSTAGRAM_SOURCE,
+      review: (chat): Promise<boolean> => this.reviewReplied(chat),
+    });
+  }
 
   onModuleInit(): void {
     this.logger.log(`Instagram monitor started, dryRun=${appConfig.instagramDryRun}`);
@@ -69,24 +78,9 @@ export class InstagramMonitor implements OnModuleInit, OnModuleDestroy {
     return result.movedIds;
   }
 
-  /**
-   * Rule 2. Looks only at chats with recent activity: a client reply always changes the last message time.
-   * The activity window moves forward only after a pass without errors, so a failed chat is retried.
-   */
+  /** Rule 2. Returns ids of chats that were (or would be) moved. */
   async moveRepliedChats(): Promise<string[]> {
-    const scanStartedAt = Date.now();
-    const chats = await this.sitniks.listChats({
-      status: NEW_BOT_STATUS,
-      initialSource: INSTAGRAM_SOURCE,
-      startDate: scanStartIso(this.lastBotScanAt),
-    });
-    const result = await reviewEach({
-      chats,
-      logger: this.logger,
-      review: (chat) => this.reviewReplied(chat),
-    });
-    if (result.failedCount === 0) this.lastBotScanAt = scanStartedAt;
-    return result.movedIds;
+    return this.botScan.run();
   }
 
   private async reviewSilent(chat: SitniksChat): Promise<boolean> {

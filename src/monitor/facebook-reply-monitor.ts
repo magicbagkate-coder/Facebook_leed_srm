@@ -13,7 +13,7 @@ import {
   REPLY_SCAN_DELAY_MS,
   TARGET_STATUS,
 } from '#app/monitor/monitor.constants.js';
-import { reviewEach, scanStartIso } from '#app/monitor/pass.js';
+import { ReplyScan } from '#app/monitor/reply-scan.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 
@@ -25,7 +25,7 @@ import { SitniksClient } from '#app/sitniks/sitniks-client.js';
 @Injectable()
 export class FacebookReplyMonitor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(FacebookReplyMonitor.name);
-  private lastScanAt = 0;
+  private readonly scan: ReplyScan;
   private readonly runner = new JobRunner({
     name: 'FacebookReplyScan',
     intervalMs: BOT_FLOW_INTERVAL_MS,
@@ -34,7 +34,15 @@ export class FacebookReplyMonitor implements OnModuleInit, OnModuleDestroy {
     run: (): Promise<unknown> => this.moveRepliedChats(),
   });
 
-  constructor(private readonly sitniks: SitniksClient) {}
+  constructor(private readonly sitniks: SitniksClient) {
+    this.scan = new ReplyScan({
+      sitniks,
+      logger: this.logger,
+      status: TARGET_STATUS,
+      source: FACEBOOK_SOURCE,
+      review: (chat): Promise<boolean> => this.reviewReplied(chat),
+    });
+  }
 
   onModuleInit(): void {
     this.runner.start();
@@ -44,21 +52,9 @@ export class FacebookReplyMonitor implements OnModuleInit, OnModuleDestroy {
     this.runner.stop();
   }
 
-  /** Looks at chats with recent activity: a client reply always changes the last message time. */
+  /** Returns ids of chats that were (or would be) moved. */
   async moveRepliedChats(): Promise<string[]> {
-    const scanStartedAt = Date.now();
-    const chats = await this.sitniks.listChats({
-      status: TARGET_STATUS,
-      initialSource: FACEBOOK_SOURCE,
-      startDate: scanStartIso(this.lastScanAt),
-    });
-    const result = await reviewEach({
-      chats,
-      logger: this.logger,
-      review: (chat) => this.reviewReplied(chat),
-    });
-    if (result.failedCount === 0) this.lastScanAt = scanStartedAt;
-    return result.movedIds;
+    return this.scan.run();
   }
 
   private async reviewReplied(chat: SitniksChat): Promise<boolean> {
