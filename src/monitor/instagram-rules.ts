@@ -5,6 +5,7 @@ import {
   isPriceButton,
   isThanksOrRefusal,
 } from '#app/monitor/bot-texts.js';
+import { isClosingReply } from '#app/monitor/closing-replies.js';
 import {
   DIALOG_WINDOW_MS,
   NEWEST_MESSAGES,
@@ -73,6 +74,11 @@ function isRealReply(message: SitniksMessage, userId: string): boolean {
   return senderOf(message, userId) === 'client' && !isButtonOrLike(message) && !isThanksOrRefusal(message.text);
 }
 
+/** Some message is a real reply, and not just an "ок" that ends the talk. Messages are ordered newest first. */
+function hasLiveReply(messages: SitniksMessage[], userId: string): boolean {
+  return messages.some((message, index) => isRealReply(message, userId) && !isClosingReply({ messages, index, userId }));
+}
+
 /** Keeps only the messages of the last 24 hours, so an old dialog never affects a chat today. */
 export function recentMessages(messages: SitniksMessage[], nowMs: number): SitniksMessage[] {
   return messages.filter((message) => nowMs - Date.parse(message.createdAt) <= DIALOG_WINDOW_MS);
@@ -89,7 +95,7 @@ export function isRepliedAfterPrice(options: LatestSenderOptions): boolean {
   if (pressIndex === -1) return false;
   const afterPress = messages.slice(0, pressIndex);
   if (afterPress.some((message) => senderOf(message, userId) === 'manager')) return false;
-  return afterPress.some((message) => isRealReply(message, userId));
+  return hasLiveReply(afterPress, userId);
 }
 
 /**
@@ -118,7 +124,7 @@ export function hasRealClientReply(options: LatestSenderOptions): boolean {
   const messages = recentMessages(options.messages, options.nowMs ?? Date.now());
   const pressIndex = messages.findIndex((message) => senderOf(message, userId) === 'client' && isPriceButton(message.text));
   const flow = pressIndex === -1 ? messages : messages.slice(0, pressIndex);
-  return flow.some((message) => isRealReply(message, userId));
+  return hasLiveReply(flow, userId);
 }
 
 /**
@@ -131,14 +137,11 @@ export function needsChoiceFromBot(options: LatestSenderOptions): boolean {
 
 /**
  * Rule 2: the newest message was written by the client and is a real reply: not the price
- * button, not a like and not just thanks or a refusal.
+ * button, not a like, not just thanks or a refusal and not an "ок" that ends the talk.
  */
 export function isClientLast(options: LatestSenderOptions): boolean {
-  const [latest] = options.messages;
-  return (
-    latest !== undefined &&
-    senderOf(latest, options.userId) === 'client' &&
-    !isButtonOrLike(latest) &&
-    !isThanksOrRefusal(latest.text)
-  );
+  const { messages, userId } = options;
+  const [latest] = messages;
+  if (latest === undefined || !isRealReply(latest, userId)) return false;
+  return !isClosingReply({ messages, index: 0, userId });
 }

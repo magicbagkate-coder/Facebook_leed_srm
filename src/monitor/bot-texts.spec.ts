@@ -26,6 +26,15 @@ describe('bot texts', () => {
     expect(isThanksOrRefusal('Подумаю')).toBe(true);
   });
 
+  it('treats "думаю" as "подумаю" only when it is the whole message', () => {
+    expect(isThanksOrRefusal('Поки думаю')).toBe(true);
+    expect(isThanksOrRefusal('Поки що думаю 🙂')).toBe(true);
+    expect(isThanksOrRefusal('Думаю')).toBe(true);
+    expect(isThanksOrRefusal('Думаю взяти чорну')).toBe(false);
+    expect(isThanksOrRefusal('Думаю, беру')).toBe(false);
+    expect(isThanksOrRefusal('Думаю, який колір?')).toBe(false);
+  });
+
   it('treats interest, agreement and unclear answers as a live reply', () => {
     expect(isThanksOrRefusal('Так, цікаво')).toBe(false);
     expect(isThanksOrRefusal('Дякую, так')).toBe(false);

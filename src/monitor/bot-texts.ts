@@ -36,6 +36,8 @@ const COURTESY_PHRASES = [
 ];
 // Short words must match as a whole word: "ні" is also a part of many other words
 const COURTESY_WORDS = /(^|[^\p{L}])(ні|нет|дорого|дорогувато|зайве|пізніше|подумаю|подумаємо)([^\p{L}]|$)/u;
+// "Думаю" counts only as the whole message: "думаю взяти чорну" is a live answer
+const THINKING_PATTERN = /^[^\p{L}]*((я|ми|мы|поки|пока|що|ще|еще|ещё)[^\p{L}]+)*(думаю|думаємо|думаем)[^\p{L}]*$/u;
 // A refusal that also shows interest ("дякую, так", "цікаво") is a live answer
 const INTEREST_PATTERN = /(^|[^\p{L}])(так|да|беру|замовити)([^\p{L}]|$)|(?<!не )(цікаво|хочу)/u;
 const MAX_COURTESY_LENGTH = 30;
@@ -64,7 +66,7 @@ export function isButtonOrLike(content: MessageContent): boolean {
 }
 
 function hasRefusalWords(value: string): boolean {
-  return COURTESY_WORDS.test(value) || COURTESY_PHRASES.some((phrase) => value.includes(phrase));
+  return COURTESY_WORDS.test(value) || THINKING_PATTERN.test(value) || COURTESY_PHRASES.some((phrase) => value.includes(phrase));
 }
 
 /** A short thanks or refusal without a question: the manager decides what to do with such a chat. */

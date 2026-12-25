@@ -100,6 +100,7 @@ describe('WebhookController', () => {
       }),
     },
     { name: 'a short thanks in "Фейсбук"', body: buildEvent({ status: 'Фейсбук', text: 'Дякую!' }) },
+    { name: 'an "ок" in "Фейсбук" (the scan decides by the whole dialog)', body: buildEvent({ status: 'Фейсбук', text: 'Ок' }) },
     { name: 'a body without chat and message', body: { test: 'ping' } },
     { name: 'an empty body', body: undefined },
   ])('ignores $name', ({ body }) => {

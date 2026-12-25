@@ -1,4 +1,5 @@
 import { isButtonOrLike, isThanksOrRefusal } from '#app/monitor/bot-texts.js';
+import { isAcknowledgement } from '#app/monitor/closing-replies.js';
 import { FACEBOOK_SOURCE, TARGET_STATUS, WATCHED_STATUS } from '#app/monitor/monitor.constants.js';
 import type { SitniksChat } from '#app/sitniks/sitniks.types.js';
 
@@ -39,12 +40,14 @@ function isClientDirect(chat: UnknownRecord, message: UnknownRecord): boolean {
   );
 }
 
+/** The event has no earlier messages, so an "ок" or a smile is left to the scan, which reads the whole dialog. */
 function isRealReply(message: UnknownRecord): boolean {
   const content = {
     text: readText(message, 'text'),
     messageType: readText(message, 'messageType'),
     attachmentUrl: readText(message, 'attachmentUrl'),
   };
+  if (isAcknowledgement(content.text)) return false;
   return !isButtonOrLike(content) && !isThanksOrRefusal(content.text);
 }
 
